@@ -4,6 +4,7 @@ import React, { useContext, useEffect, useState } from 'react'
 
 function BusinessItem({business,showDir=false}) {
     const GOOGLE_API_KEY=process.env.NEXT_PUBLIC_GOOGLE_API_KEY;
+    // Updated to use the new Places API photo reference format
     const photo_ref=business?.photos?business?.photos[0]?.photo_reference:''
     const {userLocation,setUserLocation}=useContext(UserLocationContext);
     const [distance,setDistance]=useState();
@@ -51,7 +52,9 @@ function BusinessItem({business,showDir=false}) {
     <div className='w-[195px] flex-shrink-0 p-2
      rounded-lg shadow-md mb-1
      bg-white hover:scale-110 transition-all mt-[20px] cursor-pointer'>
-        <Image src={`https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${photo_ref}&key=${GOOGLE_API_KEY}`}
+        <Image src={photo_ref 
+            ? `https://places.googleapis.com/v1/${photo_ref}/media?key=${GOOGLE_API_KEY}&maxHeightPx=400` 
+            : "/placeholder.jpeg"}
             alt={business.name}
             width={180}
             height={80}

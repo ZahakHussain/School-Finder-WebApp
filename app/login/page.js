@@ -19,7 +19,7 @@ function Login() {
       <div className="flex flex-col items-center justify-center bg-almond min-h-screen">
         <div className="bg-white relative shadow-lg lg:w-1/3  md:w-2/3 w-full md:p-24 p-12 sm-2" style={{ borderRadius: '25% 75% 17% 83% / 81% 12% 88% 19%' }}>
           <p
-            tabindex="0"
+            tabIndex="0"
             className="focus:outline-none text-2xl font-extrabold text-center lg:text-left leading-6 text-gray-800"
           >
             Login to your account
@@ -29,7 +29,7 @@ function Login() {
           >
             Unlocking Possibilities, <br /> One Login at a Time.
           </p>
-          <button onClick={() => signIn()} className="focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-gray-700 py-3.5 px-4 border rounded-lg border-gray-700 flex items-center w-full mt-10">
+          <button onClick={() => signIn('google', { callbackUrl: '/' }).catch(error => console.error('Sign-in error:', error))} className="focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-gray-700 py-3.5 px-4 border rounded-lg border-gray-700 flex items-center w-full mt-10">
             <img
               src="https://tuk-cdn.s3.amazonaws.com/can-uploader/sign_in-svg2.svg"
               alt="google"

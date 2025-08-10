@@ -1,9 +1,10 @@
 import Image from "next/image";
 import { UserLocationContext } from "@/context/UserLocationContext";
 import React, { useContext, useEffect, useState } from "react";
-import Link from "next/link";
+
 export const SchoolCard = ({ business }) => {
   const GOOGLE_API_KEY = process.env.NEXT_PUBLIC_GOOGLE_API_KEY;
+  // Updated to use the new Places API photo reference format
   const photo_ref = business?.photos
     ? business?.photos[0]?.photo_reference
     : "";
@@ -60,17 +61,29 @@ export const SchoolCard = ({ business }) => {
 
   return (
     <>
-      <Link href={'/profile/' + business.place_id }>
+      <a onClick={onDirectionClick} style={{ cursor: 'pointer' }}>
         <div className="p-3 pb-12 rounded-lg bg-white shadow-md hover:shadow-lg mb-4 relative w-full">
           <div className="h-36 w-full relative">
             <Image
               fill
               className="rounded-lg h-12 object-cover object-center"
-              src={`https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${photo_ref}&key=${GOOGLE_API_KEY}`}
+              src={photo_ref 
+                ? `https://places.googleapis.com/v1/${photo_ref}/media?key=${GOOGLE_API_KEY}&maxHeightPx=400` 
+                : "/placeholder.jpeg"}
               alt={business.name}
             />
           </div>
           <div>
+            {/* Display place types for debugging */}
+            {business.types && business.types.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1">
+                {business.types.map((type, index) => (
+                  <span key={index} className="text-xs bg-blue-100 text-blue-800 px-1 rounded">
+                    {type}
+                  </span>
+                ))}
+              </div>
+            )}
             <div className="flex items-center pt-3">
               <p className="grow text-LightGreyText text-xs">
                 Total ratings: {business.user_ratings_total}
@@ -78,9 +91,10 @@ export const SchoolCard = ({ business }) => {
               {/* Ratting */}
 
               <div className="flex items-center justify-between space-x-[2px] ">
+                {business.rating}
                 {/* <span className="mr-2 text-sm">{business.rating}</span> */}
                 {[1, 2, 3, 4, 5].map((values) => {
-                  return values < Math.ceil(business.rating) ? (
+                  return values <= Math.ceil(business.rating) ? (
                     <svg
                       key={values}
                       width="14"
@@ -194,7 +208,7 @@ export const SchoolCard = ({ business }) => {
             </button>
           </div>
         </div>
-      </Link>
+      </a>
     </>
   );
 };

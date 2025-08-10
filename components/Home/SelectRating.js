@@ -5,14 +5,17 @@ function SelectRating({ onRatingChange }) {
     const [selectedRating, setSelectedRating] = useState([]);
 
     const onSelectRating = (isChecked, value) => {
+        let newRatings;
         if (isChecked) {
-            setSelectedRating([...selectedRating, value]);
+            newRatings = [...selectedRating, value];
+            setSelectedRating(newRatings);
         }
         else {
-            setSelectedRating(selectedRating.filter((n) => n !== value));
+            newRatings = selectedRating.filter((n) => n !== value);
+            setSelectedRating(newRatings);
         }
-        console.log(selectedRating);
-        onRatingChange(selectedRating)
+        // Use the updated ratings array instead of the state which hasn't updated yet
+        onRatingChange(newRatings);
     }
     return (
         <div className='px-2 mt-5 space-y-4'>

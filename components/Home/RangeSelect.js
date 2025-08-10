@@ -16,7 +16,11 @@ function RangeSelect({onRadiusChange}) {
         min="500"
         max="5000"
         step="500"
-        onChange={(e)=>{setRadius(e.target.value);onRadiusChange(e.target.value)}}
+        onChange={(e)=>{
+          const newRadius = e.target.value;
+          setRadius(newRadius);
+          onRadiusChange(newRadius);
+        }}
         defaultValue={radius}
         />
         <label className='text-gray-500

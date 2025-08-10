@@ -21,6 +21,15 @@ export default function Home() {
   const [businessList, setBusinessList] = useState([])
   const [businessListOrg, setBusinessListOrg] = useState([])
   const [loading, setLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedRating, setSelectedRating] = useState([]);
+  const [searchParams, setSearchParams] = useState({
+    query: '',
+    category: 'schools',
+    radius: 2500,
+    rating: []
+  });
+  const [isSearchButtonDisabled, setIsSearchButtonDisabled] = useState(false);
   const router = useRouter()
   const { userLocation, setUserLocation } = useContext(UserLocationContext);
   //   useEffect(()=>{
@@ -30,37 +39,96 @@ export default function Home() {
   //   },[session])
 
   useEffect(() => {
-    getGooglePlace();
-  }, [category, radius])
+    // Update searchParams when individual states change
+    setSearchParams(prev => ({
+      ...prev,
+      query: searchQuery,
+      category: category,
+      radius: radius,
+      rating: selectedRating
+    }));
+  }, [searchQuery, category, radius, selectedRating]);
+  
+  // Initial search when component loads and location is available
+  useEffect(() => {
+    if (userLocation && userLocation.lat && userLocation.lng) {
+      getGooglePlace();
+    }
+  }, [userLocation])
 
   const getGooglePlace = () => {
-    if (category) {
-      setLoading(true)
-
-      GlobalApi.getGooglePlace(category, radius, userLocation.lat, userLocation.lng).then(resp => {
-        // console.log(resp.data.product.results);
-        setBusinessList(resp.data.product.results);
-        setBusinessListOrg(resp.data.product.results);
-        setLoading(false)
-      })
+    if (!searchParams.category) return;
+    
+    // Check if user location is available
+    if (!userLocation || !userLocation.lat || !userLocation.lng) {
+      console.error('User location not available');
+      alert('Please allow location access to search for schools');
+      return;
     }
-
+    
+    setLoading(true);
+    setIsSearchButtonDisabled(true);
+    
+    const searchTerm = searchParams.query ? searchParams.query : searchParams.category;
+    
+    GlobalApi.getGooglePlace(searchTerm, searchParams.radius, userLocation.lat, userLocation.lng).then(resp => {
+      console.log('API Response:', resp.data.product);
+      if (resp.data.product && resp.data.product.results) {
+        const results = resp.data.product.results;
+        setBusinessListOrg(results);
+        
+        // Apply rating filter if any ratings are selected
+        if (searchParams.rating && searchParams.rating.length > 0) {
+          const filteredResults = results.filter(item => {
+            // If no rating, don't include in filtered results
+            if (!item.rating) return false;
+            
+            // Check if the item's rating matches any of the selected ratings
+            return searchParams.rating.some(rating => {
+              // Convert rating to number if it's a string
+              const ratingValue = typeof rating === 'string' ? parseInt(rating) : rating;
+              // Match exact star rating (e.g., if 4 stars is selected, only show 4.0-4.9 rated items)
+              return Math.floor(item.rating) === ratingValue;
+            });
+          });
+          setBusinessList(filteredResults);
+        } else {
+          setBusinessList(results);
+        }
+      } else {
+        console.error('No results found in API response');
+        setBusinessList([]);
+        setBusinessListOrg([]);
+      }
+      setLoading(false);
+      setIsSearchButtonDisabled(false);
+    }).catch(error => {
+      console.error('Error fetching places:', error);
+      setLoading(false);
+      setIsSearchButtonDisabled(false);
+    });
   }
 
   const onRatingChange = (rating) => {
     if (rating.length == 0) {
       setBusinessList(businessListOrg);
+      return;
     }
-    const result = businessList.filter(item => {
-      for (let i = 0; i < rating.length; i++) {
-        if (item.rating >= rating[i]) {
-          return true;
-
-        }
-        return false
-      }
-    })
-
+    
+    const result = businessListOrg.filter(item => {
+      // If no rating, don't include in filtered results
+      if (!item.rating) return false;
+      
+      // Check if the item's rating matches any of the selected ratings
+      return rating.some(ratingValue => {
+        // Convert rating to number if it's a string
+        const ratingNum = typeof ratingValue === 'string' ? parseInt(ratingValue) : ratingValue;
+        // Match exact star rating (e.g., if 4 stars is selected, only show 4.0-4.9 rated items)
+        return Math.floor(item.rating) === ratingNum;
+      });
+    });
+    
+    setBusinessList(result);
   }
   return (
     <>
@@ -90,15 +158,25 @@ export default function Home() {
                 id="default-search"
                 className="bg-transparent w-full outline-none flex-grow"
                 placeholder="Search your dream school here.."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    getGooglePlace();
+                  }
+                }}
                 required
               />
             </div>
 
             <button
-              type="submit"
-              className="text-white bg-rustyRed w-fit hover:bg-rustyRed focus:ring-4 focus:outline-none  font-medium rounded-2xl flex-shrink-0 lg:px-9 px-4 lg:py-4 py-2"
+              type="button"
+              onClick={getGooglePlace}
+              disabled={isSearchButtonDisabled}
+              className={`text-white w-fit font-medium rounded-2xl flex-shrink-0 lg:px-9 px-4 lg:py-4 py-2 ${isSearchButtonDisabled ? 'bg-gray-400 cursor-not-allowed' : 'bg-rustyRed hover:bg-rustyRed focus:ring-4 focus:outline-none'}`}
             >
-              Search
+              {loading ? 'Searching...' : 'Search'}
             </button>
           </div> }
         </div>
@@ -108,20 +186,38 @@ export default function Home() {
           <div className='lg:max-w-xs min-w-max w-full block'>
             <div className='lg:sticky relative lg:top-28'>
               <div className='p-5 relative rounded-lg bg-white'>
-                <CategoryList onCategoryChange={(value) => setCategory(value)} />
-                <RangeSelect onRadiusChange={(value) => setRadius(value)} />
-                <SelectRating onRatingChange={(value) => onRatingChange(value)} />
-              </div>
+                  <CategoryList onCategoryChange={(value) => setCategory(value)} />
+                  <RangeSelect onRadiusChange={(value) => setRadius(value)} />
+                  <SelectRating onRatingChange={(value) => {
+                    setSelectedRating(value);
+                    onRatingChange(value);
+                  }} />
+                  <div className='mt-5 px-2'>
+                    <button
+                      onClick={getGooglePlace}
+                      disabled={isSearchButtonDisabled}
+                      className={`w-full py-3 rounded-lg font-medium ${isSearchButtonDisabled ? 'bg-gray-400 text-gray-200 cursor-not-allowed' : 'bg-rustyRed text-white hover:bg-red-700'}`}
+                    >
+                      {loading ? 'Searching...' : 'Apply Filters'}
+                    </button>
+                  </div>
+                </div>
             </div>
           </div>
           <div className='grid lg:grid-cols-3 md:grid-cols-2 grid-cols-1 gap-5 h-full'>
-            {console.log('businessList', businessList)}
-            
-            {businessList.map((item, index) => {
-              return (
+            {loading ? (
+              <div className='col-span-full flex justify-center items-center p-10'>
+                <div className='animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-rustyRed'></div>
+              </div>
+            ) : businessList && businessList.length > 0 ? (
+              businessList.map((item, index) => (
                 <SchoolCard business={item} key={index} />
-              )
-            })}
+              ))
+            ) : (
+              <div className='col-span-full text-center p-10'>
+                <p className='text-lg font-medium'>No schools found. Try a different search term or category.</p>
+              </div>
+            )}
           </div>
         </div>
       </section>
